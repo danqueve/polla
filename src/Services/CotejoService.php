@@ -308,7 +308,18 @@ class CotejoService
      */
     public function finalizarAnticipado(int $cicloId, string $tipo): array
     {
-        return $this->cerrarSinGanador($cicloId, $tipo);
+        $this->marcarRestantesPerdedoras($cicloId);
+        $this->ciclos->cerrar($cicloId, CicloService::ESTADO_SIN_GANADOR);
+        $nuevoId = $this->promoverSaltandoFeriados($tipo, 0.0);
+
+        return [
+            'ganadores'      => [],
+            'cerro_ciclo'    => true,
+            'estado_cierre'  => CicloService::ESTADO_SIN_GANADOR,
+            'pozo_repartido' => 0.0,
+            'ciclo_nuevo_id' => $nuevoId,
+            'arrastre'       => 0.0,
+        ];
     }
 
     /**

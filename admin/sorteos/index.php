@@ -24,6 +24,7 @@ $listaCiclos    = $ciclos->listar(20);
 $lista          = $sorteos->listarPorCiclo((int) $ciclo['id']);
 $abierto        = $ciclo['estado'] === CicloService::ESTADO_ABIERTO;
 $resumenCiclo   = $abierto ? $ciclos->resumen((int) $ciclo['id']) : null;
+$revertible     = !$abierto && isAdmin() ? $sorteos->puedeRevertirse($ciclo) : ['permitido' => false];
 
 $pageTitle        = 'Sorteos · ' . APP_NAME;
 $navSeccion       = 'sorteos';
@@ -81,6 +82,17 @@ require __DIR__ . '/../../includes/admin_topbar.php';
                     <input type="hidden" name="ciclo_id" value="<?= (int) $ciclo['id'] ?>">
                     <button type="submit" class="g-btn g-btn--outline text-warning">
                         <i class="bi bi-skip-forward-fill"></i> Finalizar Ciclo
+                    </button>
+                </form>
+            <?php endif; ?>
+            <?php if ($revertible['permitido']): ?>
+                <form method="post" action="<?= APP_URL ?>/admin/sorteos/revertir.php"
+                      class="d-inline"
+                      onsubmit="return confirm('¿Revertir la finalización del ciclo <?= (int) $ciclo['numero'] ?>?\\n\\nEl ciclo vuelve a abierto y las jugadas se reactivan.')">
+                    <?= csrfField() ?>
+                    <input type="hidden" name="ciclo_id" value="<?= (int) $ciclo['id'] ?>">
+                    <button type="submit" class="g-btn g-btn--outline text-danger">
+                        <i class="bi bi-arrow-counterclockwise"></i> Revertir Finalización
                     </button>
                 </form>
             <?php endif; ?>

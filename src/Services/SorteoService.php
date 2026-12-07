@@ -240,6 +240,121 @@ class SorteoService
         }
     }
 
+    /**
+     * Revierte una finalizacion anticipada: reabre el ciclo cerrado,
+     * devuelve las jugadas a "activa" y baja el ciclo siguiente (el
+     * que se abrio al finalizar) a "programado".
+     *
+     * Solo vale para el ULTIMO ciclo cerrado de su tipo y si el
+     * siguiente todavia no tiene sorteos propios cargados.
+     *
+     * No toca el pozo porque finalizarAnticipado() no arrastro nada:
+     * el ciclo siguiente nacio con pozo en $0.
+     *
+     * @return array{ciclo_id:int, jugadas_reactivadas:int}
+     * @throws ValidacionException
+     */
+    public function revertirFinalizacion(int $cicloId): array
+    {
+        $this->db->beginTransaction();
+        try {
+            $viejo = $this->ciclos->bloquearPorId($cicloId);
+            if (!$viejo) {
+                throw ValidacionException::de('El ciclo no existe.');
+            }
+            if ($viejo['estado'] !== CicloService::ESTADO_SIN_GANADOR) {
+                throw ValidacionException::de('Solo se puede revertir un ciclo cerrado sin ganador.');
+            }
+
+            $tipo = $viejo['tipo'];
+
+            $siguiente = $this->ciclos->bloquearAbierto($tipo);
+            if (!$siguiente || (int) $siguiente['numero'] !== (int) $viejo['numero'] + 1) {
+                throw ValidacionException::de(
+                    'No se puede revertir: ya pasaron más ciclos desde que este se cerró.'
+                );
+            }
+            if ($this->tieneSorteosPropios((int) $siguiente['id'])) {
+                throw ValidacionException::de(
+                    'No se puede revertir: el ciclo siguiente ya tiene sorteos cargados.'
+                );
+            }
+
+            // Si hay un "programado" mas adelante, absorber sus jugadas y
+            // pozo en $siguiente (que va a volver a ser "programado") y
+            // eliminarlo, igual que reabrirCicloCerrado().
+            $extra = $this->ciclos->buscarProgramado($tipo);
+            if ($extra) {
+                if ($this->tieneSorteosPropios((int) $extra['id'])) {
+                    throw ValidacionException::de(
+                        'No se puede revertir: el ciclo siguiente ya tiene sorteos cargados.'
+                    );
+                }
+
+                $this->db->prepare('UPDATE jugadas SET ciclo_id = :nuevo WHERE ciclo_id = :extra')
+                    ->execute([':nuevo' => $siguiente['id'], ':extra' => $extra['id']]);
+                $this->db->prepare(
+                    'UPDATE pozo_ciclo AS destino
+                        JOIN pozo_ciclo AS origen ON origen.ciclo_id = :extra
+                        SET destino.monto_acumulado = destino.monto_acumulado + origen.monto_acumulado
+                      WHERE destino.ciclo_id = :siguiente'
+                )->execute([':extra' => $extra['id'], ':siguiente' => $siguiente['id']]);
+                $this->db->prepare('DELETE FROM pozo_ciclo WHERE ciclo_id = :id')
+                    ->execute([':id' => $extra['id']]);
+                $this->db->prepare('DELETE FROM ciclos WHERE id = :id')
+                    ->execute([':id' => $extra['id']]);
+            }
+
+            // Reactivar las jugadas que se marcaron como perdedoras.
+            $stmt = $this->db->prepare(
+                "UPDATE jugadas SET estado = 'activa'
+                  WHERE ciclo_id = :ciclo AND estado = 'perdedora'"
+            );
+            $stmt->execute([':ciclo' => $cicloId]);
+            $reactivadas = $stmt->rowCount();
+
+            // Orden por el UNIQUE(tipo, *_flag): primero $siguiente
+            // sale de 'abierto', recien despues $viejo puede entrar.
+            $this->db->prepare("UPDATE ciclos SET estado = 'programado' WHERE id = :id")
+                ->execute([':id' => $siguiente['id']]);
+            $this->db->prepare(
+                "UPDATE ciclos SET estado = 'abierto', fecha_cierre = NULL WHERE id = :id"
+            )->execute([':id' => $viejo['id']]);
+
+            $this->db->commit();
+
+            return [
+                'ciclo_id'             => $cicloId,
+                'jugadas_reactivadas'  => $reactivadas,
+            ];
+        } catch (\Throwable $e) {
+            $this->db->rollBack();
+            throw $e;
+        }
+    }
+
+    /**
+     * Hint de UI: ¿se puede revertir la finalizacion de este ciclo?
+     *
+     * @return array{permitido:bool, motivo:?string}
+     */
+    public function puedeRevertirse(array $ciclo): array
+    {
+        if ($ciclo['estado'] !== CicloService::ESTADO_SIN_GANADOR) {
+            return ['permitido' => false, 'motivo' => null];
+        }
+
+        $siguiente = $this->ciclos->buscarAbierto($ciclo['tipo']);
+        if (!$siguiente || (int) $siguiente['numero'] !== (int) $ciclo['numero'] + 1) {
+            return ['permitido' => false, 'motivo' => 'Ya pasaron más ciclos.'];
+        }
+        if ($this->tieneSorteosPropios((int) $siguiente['id'])) {
+            return ['permitido' => false, 'motivo' => 'El ciclo siguiente ya tiene sorteos cargados.'];
+        }
+
+        return ['permitido' => true, 'motivo' => null];
+    }
+
     // ── Correccion de un sorteo mal cargado ────────────────────
 
     /**

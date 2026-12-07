@@ -49,6 +49,19 @@ class PozoService
         )->execute([':aporte' => $aporte, ':ciclo' => $cicloId]);
     }
 
+    /**
+     * Pone el pozo del ciclo en cero (acumulado y arrastre).
+     * Solo tiene sentido en un ciclo abierto.
+     */
+    public function resetear(int $cicloId): void
+    {
+        $this->db->prepare(
+            'UPDATE pozo_ciclo
+                SET monto_arrastrado = 0, monto_acumulado = 0
+              WHERE ciclo_id = :ciclo'
+        )->execute([':ciclo' => $cicloId]);
+    }
+
     public function montoAcumulado(int $cicloId): float
     {
         $stmt = $this->db->prepare('SELECT monto_acumulado FROM pozo_ciclo WHERE ciclo_id = :id');

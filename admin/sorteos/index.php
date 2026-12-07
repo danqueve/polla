@@ -73,7 +73,7 @@ require __DIR__ . '/../../includes/admin_topbar.php';
                     $confirmMsg  .= $jugadasTotal > 0
                         ? 'Tiene ' . $jugadasTotal . ' jugada' . ($jugadasTotal !== 1 ? 's' : '') . ' activa' . ($jugadasTotal !== 1 ? 's' : '') . ' que pasarán a perdedoras.'
                         : 'No tiene jugadas cargadas.';
-                    $confirmMsg  .= '\\n\\nEl pozo se arrastra al ciclo siguiente y se abre uno nuevo.';
+                    $confirmMsg  .= '\\n\\nEl pozo NO se arrastra; el nuevo ciclo inicia en $0.';
                 ?>
                 <form method="post" action="<?= APP_URL ?>/admin/sorteos/finalizar.php"
                       class="d-inline"
@@ -82,6 +82,15 @@ require __DIR__ . '/../../includes/admin_topbar.php';
                     <input type="hidden" name="ciclo_id" value="<?= (int) $ciclo['id'] ?>">
                     <button type="submit" class="g-btn g-btn--outline text-warning">
                         <i class="bi bi-skip-forward-fill"></i> Finalizar Ciclo
+                    </button>
+                </form>
+                <form method="post" action="<?= APP_URL ?>/admin/sorteos/resetear_pozo.php"
+                      class="d-inline"
+                      onsubmit="return confirm('¿Poner el pozo del ciclo <?= (int) $ciclo['numero'] ?> en $0?\\n\\nEsto borra el acumulado y el arrastre. No se puede deshacer.')">
+                    <?= csrfField() ?>
+                    <input type="hidden" name="ciclo_id" value="<?= (int) $ciclo['id'] ?>">
+                    <button type="submit" class="g-btn g-btn--outline text-danger">
+                        <i class="bi bi-eraser-fill"></i> Resetear Pozo
                     </button>
                 </form>
             <?php endif; ?>

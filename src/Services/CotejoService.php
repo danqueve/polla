@@ -295,6 +295,23 @@ class CotejoService
     }
 
     /**
+     * Cierra un ciclo anticipadamente sin esperar la secuencia completa
+     * de sorteos. Delegacion publica de cerrarSinGanador() para que
+     * SorteoService::finalizarAnticipado() pueda disparar el mismo
+     * cierre que un "ultimo sorteo sin ganador".
+     *
+     * Solo tiene sentido llamarlo dentro de una transaccion, con el
+     * ciclo ya bloqueado (FOR UPDATE).
+     *
+     * @return array{ganadores:array<int,float>, cerro_ciclo:bool, estado_cierre:?string,
+     *               pozo_repartido:float, ciclo_nuevo_id:?int, arrastre:float}
+     */
+    public function finalizarAnticipado(int $cicloId, string $tipo): array
+    {
+        return $this->cerrarSinGanador($cicloId, $tipo);
+    }
+
+    /**
      * Promueve/abre el proximo ciclo y, si ese ciclo nuevo ya nace
      * completo solo por feriados (un feriado marcado con anticipacion,
      * antes de que el ciclo llegara a abrirse -- el caso tipico es un

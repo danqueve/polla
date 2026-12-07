@@ -192,6 +192,54 @@ class SorteoService
         return (int) $stmt->fetchColumn() + 1;
     }
 
+    // ── Finalizacion anticipada de un ciclo ──────────────────────
+
+    /**
+     * Finaliza un ciclo anticipadamente sin esperar a cargar todos los
+     * sorteos de la secuencia. Todas las jugadas activas pasan a
+     * perdedoras, el pozo arrastra al ciclo siguiente y se abre el
+     * nuevo ciclo inmediatamente.
+     *
+     * Uso tipico: nadie jugo esa semana/sabado, o hubo jugadas pero el
+     * admin decide cerrar sin esperar a completar los 5 extractos.
+     *
+     * @return array{ciclo_id:int, jugadas_marcadas:int, arrastre:float, ciclo_nuevo_id:?int}
+     * @throws ValidacionException
+     */
+    public function finalizarAnticipado(int $cicloId): array
+    {
+        $this->db->beginTransaction();
+        try {
+            $ciclo = $this->ciclos->bloquearPorId($cicloId);
+            if (!$ciclo) {
+                throw ValidacionException::de('El ciclo no existe.');
+            }
+            if ($ciclo['estado'] !== CicloService::ESTADO_ABIERTO) {
+                throw ValidacionException::de('Solo se puede finalizar un ciclo que esté abierto.');
+            }
+
+            $stmtContar = $this->db->prepare(
+                "SELECT COUNT(*) FROM jugadas WHERE ciclo_id = :ciclo AND estado = 'activa'"
+            );
+            $stmtContar->execute([':ciclo' => $cicloId]);
+            $jugadasMarcadas = (int) $stmtContar->fetchColumn();
+
+            $resultado = $this->cotejo->finalizarAnticipado($cicloId, $ciclo['tipo']);
+
+            $this->db->commit();
+
+            return [
+                'ciclo_id'          => $cicloId,
+                'jugadas_marcadas'  => $jugadasMarcadas,
+                'arrastre'          => $resultado['arrastre'],
+                'ciclo_nuevo_id'    => $resultado['ciclo_nuevo_id'],
+            ];
+        } catch (\Throwable $e) {
+            $this->db->rollBack();
+            throw $e;
+        }
+    }
+
     // ── Correccion de un sorteo mal cargado ────────────────────
 
     /**

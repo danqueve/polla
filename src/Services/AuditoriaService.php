@@ -34,6 +34,7 @@ class AuditoriaService
     public const SORTEO_CORREGIDO      = 'sorteo_corregido';
     public const SORTEO_ELIMINADO      = 'sorteo_eliminado';
     public const SORTEO_ANULADO_FERIADO = 'sorteo_anulado_feriado';
+    public const CICLO_FINALIZADO      = 'ciclo_finalizado';
 
     // Jugadas
     public const JUGADA_CARGADA        = 'jugada_cargada';

@@ -72,6 +72,25 @@ require __DIR__ . '/../../includes/admin_topbar.php';
             <a href="<?= APP_URL ?>/admin/sabados/sorteo_nuevo.php" class="g-btn g-btn--outline">
                 <i class="bi bi-dice-5"></i> Cargar Turno
             </a>
+            <?php if (isAdmin()): ?>
+                <?php
+                    $jugadasSab   = (int) ($resumen['jugadas_total'] ?? 0);
+                    $confirmSab   = '¿Finalizar el sábado ' . (int) $ciclo['numero'] . ' anticipadamente?\\n\\n';
+                    $confirmSab  .= $jugadasSab > 0
+                        ? 'Tiene ' . $jugadasSab . ' jugada' . ($jugadasSab !== 1 ? 's' : '') . ' activa' . ($jugadasSab !== 1 ? 's' : '') . ' que pasarán a perdedoras.'
+                        : 'No tiene jugadas cargadas.';
+                    $confirmSab  .= '\\n\\nEl pozo se arrastra al sábado siguiente y se abre uno nuevo.';
+                ?>
+                <form method="post" action="<?= APP_URL ?>/admin/sorteos/finalizar.php"
+                      class="d-inline"
+                      onsubmit="return confirm('<?= $confirmSab ?>')">
+                    <?= csrfField() ?>
+                    <input type="hidden" name="ciclo_id" value="<?= $cicloId ?>">
+                    <button type="submit" class="g-btn g-btn--outline text-warning">
+                        <i class="bi bi-skip-forward-fill"></i> Finalizar Sábado
+                    </button>
+                </form>
+            <?php endif; ?>
         </div>
     </div>
 

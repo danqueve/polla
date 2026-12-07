@@ -20,9 +20,10 @@ if (!$ciclo) {
     exit;
 }
 
-$listaCiclos = $ciclos->listar(20);
-$lista       = $sorteos->listarPorCiclo((int) $ciclo['id']);
-$abierto     = $ciclo['estado'] === CicloService::ESTADO_ABIERTO;
+$listaCiclos    = $ciclos->listar(20);
+$lista          = $sorteos->listarPorCiclo((int) $ciclo['id']);
+$abierto        = $ciclo['estado'] === CicloService::ESTADO_ABIERTO;
+$resumenCiclo   = $abierto ? $ciclos->resumen((int) $ciclo['id']) : null;
 
 $pageTitle        = 'Sorteos · ' . APP_NAME;
 $navSeccion       = 'sorteos';
@@ -64,6 +65,25 @@ require __DIR__ . '/../../includes/admin_topbar.php';
             <a href="<?= APP_URL ?>/admin/ciclos/ver.php?id=<?= (int) $ciclo['id'] ?>" class="g-btn g-btn--outline">
                 <i class="bi bi-clipboard-data"></i> Resumen del Ciclo
             </a>
+            <?php if ($abierto && isAdmin()): ?>
+                <?php
+                    $jugadasTotal = (int) ($resumenCiclo['jugadas_total'] ?? 0);
+                    $confirmMsg   = '¿Finalizar el ciclo ' . (int) $ciclo['numero'] . ' anticipadamente?\\n\\n';
+                    $confirmMsg  .= $jugadasTotal > 0
+                        ? 'Tiene ' . $jugadasTotal . ' jugada' . ($jugadasTotal !== 1 ? 's' : '') . ' activa' . ($jugadasTotal !== 1 ? 's' : '') . ' que pasarán a perdedoras.'
+                        : 'No tiene jugadas cargadas.';
+                    $confirmMsg  .= '\\n\\nEl pozo se arrastra al ciclo siguiente y se abre uno nuevo.';
+                ?>
+                <form method="post" action="<?= APP_URL ?>/admin/sorteos/finalizar.php"
+                      class="d-inline"
+                      onsubmit="return confirm('<?= $confirmMsg ?>')">
+                    <?= csrfField() ?>
+                    <input type="hidden" name="ciclo_id" value="<?= (int) $ciclo['id'] ?>">
+                    <button type="submit" class="g-btn g-btn--outline text-warning">
+                        <i class="bi bi-skip-forward-fill"></i> Finalizar Ciclo
+                    </button>
+                </form>
+            <?php endif; ?>
         </div>
     </div>
 
